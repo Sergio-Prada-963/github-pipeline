@@ -1,0 +1,7 @@
+credentials.json
+.env
+extractor/credentials.json
+airflow/logs/
+output/
+__pycache__/
+*.pyc

@@ -1,0 +1,64 @@
+services:
+
+  postgres:
+    image: postgres:15
+    container_name: github_postgres
+    environment:
+      POSTGRES_DB: github_data
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d github_data"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  postgres_airflow:
+    image: postgres:15
+    container_name: github_postgres_airflow
+    environment:
+      POSTGRES_DB: airflow_db
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow123
+    volumes:
+      - postgres_airflow_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow -d airflow_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  airflow:
+    image: apache/airflow:2.9.0
+    container_name: github_airflow
+    user: "50000:0"
+    group_add:
+      - "984"
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow123@postgres_airflow/airflow_db
+      AIRFLOW__CORE__LOAD_EXAMPLES: false
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: false
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./airflow/start.sh:/opt/airflow/start.sh
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./.env:/opt/airflow/.env
+      - ./extractor:/opt/airflow/dags/extractor
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres_airflow:
+        condition: service_healthy
+    command: bash /opt/airflow/start.sh
+
+volumes:
+  postgres_data:
+  postgres_airflow_data:
